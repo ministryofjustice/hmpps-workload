@@ -32,24 +32,19 @@ data class ReductionsReportEntity @JsonCreator constructor(
   val staffTeamKey: String,
 
   @Column
-  @NotNull
-  val reductionType: String,
+  val reductionType: String?,
 
   @Column
-  @NotNull
-  val reductionHours: Double,
+  val reductionHours: Double?,
 
   @Column
-  @NotNull
-  val reductionStatus: String,
+  val reductionStatus: String?,
 
   @Column
-  @NotNull
-  val startDate: Date,
+  val startDate: Date?,
 
   @Column
-  @NotNull
-  val expiryDate: Date,
+  val expiryDate: Date?,
 
   @Column
   @NotNull
