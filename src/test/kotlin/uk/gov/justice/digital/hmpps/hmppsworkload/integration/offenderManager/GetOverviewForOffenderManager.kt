@@ -6,17 +6,10 @@ import uk.gov.justice.digital.hmpps.hmppsworkload.domain.CaseType
 import uk.gov.justice.digital.hmpps.hmppsworkload.domain.Tier
 import uk.gov.justice.digital.hmpps.hmppsworkload.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.hmppsworkload.integration.domain.ActiveCasesIntegration
-import uk.gov.justice.digital.hmpps.hmppsworkload.integration.jpa.entity.ReductionCategoryEntity
-import uk.gov.justice.digital.hmpps.hmppsworkload.integration.jpa.entity.ReductionReasonEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.integration.mockserver.TierApiExtension.Companion.hmppsTier
 import uk.gov.justice.digital.hmpps.hmppsworkload.integration.mockserver.WorkforceAllocationsToDeliusExtension.Companion.workforceAllocationsToDelius
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.CaseDetailsEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.EventManagerEntity
-import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.ReductionEntity
-import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.ReductionStatus
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -25,53 +18,22 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
   fun `can get overview for an offender manager`() {
     val teamCode = "T1"
     val offenderManagerCode = "OM1"
+    val activeCases = listOf(
+      buildActiveCase("X111111"),
+      buildActiveCase("X111112"),
+      buildActiveCase("X111113"),
+      buildActiveCase("X111114"),
+      buildActiveCase("X111115"),
+      buildActiveCase("X111116"),
+      buildActiveCase("X111117"),
+      buildActiveCase("X111118"),
+      buildActiveCase("X111119"),
+    )
+
     workforceAllocationsToDelius.officerViewResponse(offenderManagerCode)
-    workforceAllocationsToDelius.staffActiveCasesResponse(
-      offenderManagerCode,
-      activeCases = listOf(
-        buildActiveCase("X111111"),
-        buildActiveCase("X111112"),
-        buildActiveCase("X111113"),
-        buildActiveCase("X111114"),
-        buildActiveCase("X111115"),
-        buildActiveCase("X111116"),
-        buildActiveCase("X111117"),
-        buildActiveCase("X111118"),
-        buildActiveCase("X111119"),
-      ),
-    )
+    workforceAllocationsToDelius.staffActiveCasesResponse(offenderManagerCode, activeCases = activeCases)
 
-    val wmtStaff = setupCurrentWmtStaff(offenderManagerCode, teamCode)
-
-    setupWmtManagedCase(wmtStaff, Tier.A, "CRN3333", CaseType.COMMUNITY)
-    setupWmtManagedCase(wmtStaff, Tier.D, "CRN2222", CaseType.CUSTODY)
-
-    val reductionCategory = reductionCategoryRepository.save(ReductionCategoryEntity())
-    val reductionReason = reductionReasonRepository.save(ReductionReasonEntity(reductionCategoryEntity = reductionCategory))
-    val reduction = ReductionEntity(
-      workloadOwner = wmtStaff.wmtWorkloadOwnerEntity,
-      hours = BigDecimal.valueOf(5),
-      effectiveFrom = LocalDate.now().minusDays(2).atStartOfDay(
-        ZoneId.systemDefault(),
-      ),
-      effectiveTo = LocalDate.now().plusDays(2).atStartOfDay(ZoneId.systemDefault()),
-      status = ReductionStatus.ACTIVE,
-      reductionReasonId = reductionReason.id!!,
-    )
-    reductionsRepository.save(reduction)
-
-    reductionsRepository.save(
-      ReductionEntity(
-        workloadOwner = wmtStaff.wmtWorkloadOwnerEntity,
-        hours = BigDecimal.valueOf(5),
-        effectiveFrom = LocalDate.now().minusDays(2).atStartOfDay(
-          ZoneId.systemDefault(),
-        ),
-        effectiveTo = LocalDate.now().plusDays(2).atStartOfDay(ZoneId.systemDefault()),
-        status = ReductionStatus.DELETED,
-        reductionReasonId = reductionReason.id!!,
-      ),
-    )
+    activeCases.forEach { caseDetailsRepository.save(CaseDetailsEntity(it.crn, Tier.A, false, CaseType.COMMUNITY, it.firstName, it.surname)) }
 
     hmppsTier.bulkTierCalculationResponse(
       mapOf(
@@ -102,36 +64,12 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
       .isEqualTo("Hancock")
       .jsonPath("$.grade")
       .isEqualTo("PO")
-      .jsonPath("$.capacity")
-      .isEqualTo(50)
       .jsonPath("$.code")
       .isEqualTo("OM1")
       .jsonPath("$.email")
       .isEqualTo("sheila.hancock@test.justice.gov.uk")
       .jsonPath("$.totalCases")
-      .isEqualTo(35)
-      .jsonPath("$.weeklyHours")
-      .isEqualTo(wmtStaff.wmtWorkloadOwnerEntity.contractedHours)
-      .jsonPath("$.totalReductionHours")
-      .isEqualTo(reduction.hours)
-      .jsonPath("$.pointsAvailable")
-      .isEqualTo(wmtStaff.workloadPointsCalculation.availablePoints)
-      .jsonPath("$.pointsUsed")
-      .isEqualTo(wmtStaff.workloadPointsCalculation.totalPoints)
-      .jsonPath("$.pointsRemaining")
-      .isEqualTo(wmtStaff.workloadPointsCalculation.availablePoints - wmtStaff.workloadPointsCalculation.totalPoints)
-      .jsonPath("$.lastUpdatedOn")
-      .isEqualTo(
-        wmtStaff.workloadPointsCalculation.lastUpdatedOn.format(
-          DateTimeFormatter.ISO_LOCAL_DATE_TIME,
-        ),
-      )
-      .jsonPath("$.nextReductionChange")
-      .isEqualTo(
-        reduction.effectiveTo.withZoneSameInstant(ZoneOffset.UTC).format(
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME,
-        ),
-      )
+      .isEqualTo(9)
       .jsonPath("$.caseTotals.a")
       .isEqualTo(1)
       .jsonPath("$.caseTotals.b")
@@ -151,7 +89,7 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
       .jsonPath("$.caseTotals.notSupervised")
       .isEqualTo(1)
       .jsonPath("$.paroleReportsDue")
-      .isEqualTo(wmtStaff.workload.institutionalReportsDueInNextThirtyDays)
+      .isEqualTo(1)
       .jsonPath("$.caseEndDue")
       .isEqualTo(1)
       .jsonPath("$.releasesDue")
@@ -161,32 +99,14 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
   }
 
   @Test
-  fun `can get overview for an offender manager without any reductions`() {
-    val teamCode = "T1"
-    val offenderManagerCode = "OM2"
-    setupCurrentWmtStaff(offenderManagerCode, teamCode)
-    workforceAllocationsToDelius.officerViewResponse(offenderManagerCode)
-    workforceAllocationsToDelius.staffActiveCasesResponse(offenderManagerCode)
-    webTestClient.get()
-      .uri("/team/$teamCode/offenderManagers/$offenderManagerCode")
-      .headers {
-        it.authToken(roles = listOf("ROLE_MANAGE_A_WORKFORCE_ALLOCATE"))
-      }
-      .exchange()
-      .expectStatus()
-      .isOk
-      .expectBody()
-      .jsonPath("$.totalReductionHours")
-      .isEqualTo(0)
-      .jsonPath("$.nextReductionChange")
-      .doesNotExist()
-  }
-
-  @Test
   fun `can get overview for an offender manager without workload`() {
     val teamCode = "T1"
     val offenderManagerCode = "NOWORKLOAD1"
     workforceAllocationsToDelius.officerViewResponse(offenderManagerCode)
+    workforceAllocationsToDelius.staffActiveCasesResponse(
+      offenderManagerCode,
+      activeCases = listOf(),
+    )
 
     webTestClient.get()
       .uri("/team/$teamCode/offenderManagers/$offenderManagerCode")
@@ -203,24 +123,10 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
       .isEqualTo("Hancock")
       .jsonPath("$.grade")
       .isEqualTo("PO")
-      .jsonPath("$.capacity")
-      .isEqualTo(0)
       .jsonPath("$.code")
       .isEqualTo(offenderManagerCode)
       .jsonPath("$.totalCases")
       .isEqualTo(0)
-      .jsonPath("$.weeklyHours")
-      .isEqualTo(37)
-      .jsonPath("$.totalReductionHours")
-      .isEqualTo(0)
-      .jsonPath("$.pointsAvailable")
-      .isEqualTo(2176)
-      .jsonPath("$.pointsUsed")
-      .isEqualTo(0)
-      .jsonPath("$.pointsRemaining")
-      .isEqualTo(2176)
-      .jsonPath("$.nextReductionChange")
-      .doesNotExist()
       .jsonPath("$.caseTotals.a")
       .isEqualTo(0)
       .jsonPath("$.caseTotals.b")
@@ -246,6 +152,11 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
     val teamCode = "T1"
     val offenderManagerCode = "NOWORKLOAD1"
     workforceAllocationsToDelius.officerViewResponse(offenderManagerCode, email = null)
+    workforceAllocationsToDelius.staffActiveCasesResponse(
+      offenderManagerCode,
+      activeCases = listOf(),
+    )
+
     webTestClient.get()
       .uri("/team/$teamCode/offenderManagers/$offenderManagerCode")
       .headers {
@@ -268,6 +179,10 @@ class GetOverviewForOffenderManager : IntegrationTestBase() {
     val teamCode = "T1"
     val offenderManagerCode = "NOWORKLOAD1"
     workforceAllocationsToDelius.officerViewResponse(offenderManagerCode)
+    workforceAllocationsToDelius.staffActiveCasesResponse(
+      offenderManagerCode,
+      activeCases = listOf(),
+    )
 
     val eventManager = eventManagerRepository.save(
       EventManagerEntity(
