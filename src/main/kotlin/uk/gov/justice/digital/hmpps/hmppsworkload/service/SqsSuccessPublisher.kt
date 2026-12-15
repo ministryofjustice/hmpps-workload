@@ -126,7 +126,7 @@ class SqsSuccessPublisher(
 
   fun updateLicenceCondition(crn: String, allocationId: UUID, timeUpdated: ZonedDateTime) {
     val hmppsLicenceConditionAllocatedEvent = HmppsMessage(
-      "licenceCondition.manager.allocated",
+      "licence-condition.manager.allocated",
       1,
       "Licence Condition allocated event",
       generateDetailsUri(licenceConditionManagerLookupPath, allocationId),
