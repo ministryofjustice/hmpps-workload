@@ -36,6 +36,7 @@ class JpaBasedSaveRequirementManagerService(
       } ?: saveRequirementManagerEntity(crn, eventNumber, reason, deliusStaff, teamCode, loggedInUser, requirement)
     }
 
+  @Suppress("LongParameterList")
   private fun saveRequirementManagerEntity(
     crn: String,
     eventNumber: Int,

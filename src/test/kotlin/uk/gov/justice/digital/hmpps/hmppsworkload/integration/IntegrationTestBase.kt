@@ -43,6 +43,7 @@ import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.PersonManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.CaseDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.EventManagerAuditRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.EventManagerRepository
+import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.LicenceConditionManagerRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.PersonManagerRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.RequirementManagerRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.powerbi.HDCROTLReportRepository
@@ -99,6 +100,9 @@ abstract class IntegrationTestBase {
 
   @Autowired
   protected lateinit var requirementManagerRepository: RequirementManagerRepository
+
+  @Autowired
+  protected lateinit var licenceConditionManagerRepository: LicenceConditionManagerRepository
 
   private val hmppsAllocationCompleteQueue by lazy {
     hmppsQueueService.findByQueueId("hmppsallocationcompletequeue")
@@ -205,6 +209,7 @@ abstract class IntegrationTestBase {
     eventManagerAuditRepository.deleteAll()
     eventManagerRepository.deleteAll()
     requirementManagerRepository.deleteAll()
+    licenceConditionManagerRepository.deleteAll()
     caseDetailsRepository.deleteAll()
     allocationCompleteSqsClient.purgeQueue(
       PurgeQueueRequest.builder().queueUrl(hmppsAllocationCompleteQueue.queueUrl).build(),
@@ -235,6 +240,7 @@ abstract class IntegrationTestBase {
     eventManagerAuditRepository.deleteAll()
     eventManagerRepository.deleteAll()
     requirementManagerRepository.deleteAll()
+    licenceConditionManagerRepository.deleteAll()
     initialSentencePlanReportRepository.deleteAll()
     resetReportRepository.deleteAll()
     upcomingReleasesReportRepository.deleteAll()

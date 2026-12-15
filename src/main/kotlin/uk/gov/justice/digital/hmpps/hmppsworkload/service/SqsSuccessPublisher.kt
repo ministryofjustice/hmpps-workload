@@ -40,6 +40,7 @@ class SqsSuccessPublisher(
   @Value("\${person.manager.getByIdPath}") private val personManagerLookupPath: String,
   @Value("\${event.manager.getByIdPath}") private val eventManagerLookupPath: String,
   @Value("\${requirement.manager.getByIdPath}") private val requirementManagerLookupPath: String,
+  @Value("\${licenceCondition.manager.getByIdPath}") private val licenceConditionManagerLookupPath: String,
 ) {
 
   private val domainTopic by lazy {
@@ -120,6 +121,30 @@ class SqsSuccessPublisher(
         ).build(),
     ).also {
       log.info(LOG_TEMPLATE, hmppsRequirementAllocatedEvent.eventType, crn, allocationId)
+    }
+  }
+
+  fun updateLicenceCondition(crn: String, allocationId: UUID, timeUpdated: ZonedDateTime) {
+    val hmppsLicenceConditionAllocatedEvent = HmppsMessage(
+      "licenceCondition.manager.allocated",
+      1,
+      "Licence Condition allocated event",
+      generateDetailsUri(licenceConditionManagerLookupPath, allocationId),
+      timeUpdated.format(
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME,
+      ),
+      HmppsAllocationMessage(allocationId),
+      PersonReference(listOf(PersonReferenceType("CRN", crn))),
+    )
+    domainTopic.snsClient.publish(
+      PublishRequest.builder()
+        .topicArn(domainTopic.arn)
+        .message(objectMapper.writeValueAsString(hmppsLicenceConditionAllocatedEvent))
+        .messageAttributes(
+          mapOf(EVENT_TYPE to MessageAttributeValue.builder().dataType(STRING).stringValue(hmppsLicenceConditionAllocatedEvent.eventType).build()),
+        ).build(),
+    ).also {
+      log.info(LOG_TEMPLATE, hmppsLicenceConditionAllocatedEvent.eventType, crn, allocationId)
     }
   }
 

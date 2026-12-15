@@ -7,4 +7,5 @@ data class CaseReallocated @JsonCreator constructor(
   val personManagerId: UUID,
   val eventManagerId: List<UUID>,
   val requirementManagerIds: List<UUID>,
+  val licenceConditionManagerIds: List<UUID>,
 )

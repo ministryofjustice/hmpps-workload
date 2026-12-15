@@ -15,6 +15,7 @@ data class AllocationDemandDetails @JsonCreator constructor(
   val court: Court,
   val offences: List<OffenceDetails>,
   val activeRequirements: List<Requirement>,
+  val licenceConditions: List<LicenceCondition>,
 )
 
 data class SentenceDetails(
@@ -39,6 +40,13 @@ data class Requirement(
   val id: BigInteger,
   val manager: Manager,
   val isUnpaidWork: Boolean,
+)
+
+data class LicenceCondition(
+  val mainCategory: String,
+  val subCategory: String?,
+  val id: BigInteger,
+  val manager: Manager,
 )
 
 data class Manager(

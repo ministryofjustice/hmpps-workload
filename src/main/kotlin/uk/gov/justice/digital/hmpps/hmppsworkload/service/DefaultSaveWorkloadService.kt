@@ -21,10 +21,12 @@ import uk.gov.justice.digital.hmpps.hmppsworkload.domain.SaveResult
 import uk.gov.justice.digital.hmpps.hmppsworkload.domain.StaffIdentifier
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.CaseDetailsEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.EventManagerEntity
+import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.LicenceConditionManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.PersonManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.RequirementManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.CaseDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveEventManagerService
+import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveLicenceConditionManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SavePersonManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveRequirementManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.utils.capitalize
@@ -36,6 +38,7 @@ class DefaultSaveWorkloadService(
   private val workforceAllocationsToDeliusApiClient: WorkforceAllocationsToDeliusApiClient,
   private val saveEventManagerService: SaveEventManagerService,
   private val saveRequirementManagerService: SaveRequirementManagerService,
+  private val saveLicenceConditionManagerService: SaveLicenceConditionManagerService,
   private val notificationService: NotificationService,
   private val telemetryService: TelemetryService,
   private val sqsSuccessPublisher: SqsSuccessPublisher,
@@ -127,6 +130,13 @@ class DefaultSaveWorkloadService(
     }
   }
 
+  private fun afterLicenceConditionManagersSaved(licenceConditionManagerSaveResults: List<SaveResult<LicenceConditionManagerEntity>>, caseType: String?) {
+    licenceConditionManagerSaveResults.filter { it.hasChanged }.forEach { saveResult ->
+      telemetryService.trackLicenceConditionManagerAllocated(saveResult.entity, caseType)
+      sqsSuccessPublisher.updateLicenceCondition(saveResult.entity.crn, saveResult.entity.uuid, saveResult.entity.createdDate!!)
+    }
+  }
+
   @Suppress("LongMethod")
   suspend fun saveReallocatedWorkLoad(
     allocatedStaffId: StaffIdentifier,
@@ -149,6 +159,7 @@ class DefaultSaveWorkloadService(
 
     val eventManagerSaveResults: ArrayList<SaveResult<EventManagerEntity>> = arrayListOf<SaveResult<EventManagerEntity>>()
     val allRequirementManagerSaveResults: ArrayList<SaveResult<RequirementManagerEntity>> = arrayListOf<SaveResult<RequirementManagerEntity>>()
+    val allLicenceConditionManagerSaveResults: ArrayList<SaveResult<LicenceConditionManagerEntity>> = arrayListOf<SaveResult<LicenceConditionManagerEntity>>()
 
     var allocationData = workforceAllocationsToDeliusApiClient.allocationDetails(allocateCase.crn, firstEvent, allocatedStaffId.staffCode, loggedInUser)
 
@@ -165,8 +176,13 @@ class DefaultSaveWorkloadService(
       val offences = allocationData.offences
       val requirementManagerSaveResults = saveRequirementManagerService.saveRequirementManagers(allocatedStaffId.teamCode, allocationData.staff, allocateCase.crn, event, allocateCase.allocationReason!!, loggedInUser, unallocatedRequirements)
         .also { afterRequirementManagersSaved(it, "") }
+      val licenceConditions = allocationData.licenceConditions.filter { !it.manager.allocated || it.manager.code == previousStaffCode }
+      val licenceConditionManagerSaveResults = saveLicenceConditionManagerService.saveLicenceConditionManagers(allocatedStaffId.teamCode, allocationData.staff, allocateCase.crn, event, allocateCase.allocationReason!!, loggedInUser, licenceConditions)
+        .also { afterLicenceConditionManagersSaved(it, "") }
+
       eventManagerSaveResults.addLast(eventManagerSaveResult)
       allRequirementManagerSaveResults.addAll(requirementManagerSaveResults)
+      allLicenceConditionManagerSaveResults.addAll(licenceConditionManagerSaveResults)
       allUnallocatedRequirements.addAll(allocationData.activeRequirements)
       allOrders.add(allocationData.sentence)
       allOffences.addAll(offences)
@@ -179,7 +195,7 @@ class DefaultSaveWorkloadService(
       log.info("Reallocation notified for case: ${allocateCase.crn}, to: ${allocationData.staff.code}, from: ${allocationData.allocatingStaff.code}")
       sqsSuccessPublisher.auditAllocation(allocateCase.crn, null, loggedInUser, allUnallocatedRequirements.map { it.id })
       log.info("Case reallocated: ${allocateCase.crn}, by ${allocationData.allocatingStaff.code}")
-      return CaseReallocated(personManagerSaveResult.entity.uuid, eventManagerSaveResults.map { it.entity.uuid }, allRequirementManagerSaveResults.map { it.entity.uuid })
+      return CaseReallocated(personManagerSaveResult.entity.uuid, eventManagerSaveResults.map { it.entity.uuid }, allRequirementManagerSaveResults.map { it.entity.uuid }, allLicenceConditionManagerSaveResults.map { it.entity.uuid })
     } catch (e: Exception) {
       log.error("Failed to send notification and allocate", e)
     }

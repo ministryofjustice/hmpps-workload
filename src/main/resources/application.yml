@@ -104,6 +104,10 @@ requirement:
   manager:
     getByIdPath: /allocation/requirements/{id}
 
+licenceCondition:
+  manager:
+    getByIdPath: /allocation/licence-condition/{id}
+
 management:
   endpoints:
     web:
