@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.hmppsworkload.integration
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.AllocationDemandDetails
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Court
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.InitialAppointment
+import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.LicenceCondition
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Name
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.OffenceDetails
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Requirement
@@ -18,6 +19,7 @@ fun getAllocationDetails(
   initialAppointment: LocalDate? = null,
   offenceDetails: List<OffenceDetails> = emptyList(),
   activeRequirements: List<Requirement> = emptyList(),
+  licenceConditions: List<LicenceCondition> = emptyList(),
 ) = AllocationDemandDetails(
   crn,
   Name(
@@ -57,4 +59,5 @@ fun getAllocationDetails(
   ),
   offenceDetails,
   activeRequirements,
+  licenceConditions,
 )

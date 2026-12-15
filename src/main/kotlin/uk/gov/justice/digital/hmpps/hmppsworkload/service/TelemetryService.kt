@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.StaffMember
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.EventManagerEntity
+import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.LicenceConditionManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.PersonManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.RequirementManagerEntity
 
@@ -58,6 +59,20 @@ class TelemetryService(@Autowired private val telemetryClient: TelemetryClient) 
         STAFF_CODE to requirementManagerEntity.staffCode,
         EVENT_NUMBER to requirementManagerEntity.eventNumber.toString(10),
         "requirementId" to requirementManagerEntity.requirementId.toString(10),
+      ),
+    )
+  }
+
+  fun trackLicenceConditionManagerAllocated(licenceConditionManagerEntity: LicenceConditionManagerEntity, caseType: String?) {
+    trackEvent(
+      TelemetryEventType.LICENCE_CONDITION_MANAGER_ALLOCATED,
+      mapOf(
+        CRN to licenceConditionManagerEntity.crn,
+        CASE_TYPE to caseType,
+        TEAM_CODE to licenceConditionManagerEntity.teamCode,
+        STAFF_CODE to licenceConditionManagerEntity.staffCode,
+        EVENT_NUMBER to licenceConditionManagerEntity.eventNumber.toString(10),
+        "licenceConditionId" to licenceConditionManagerEntity.licenceConditionId.toString(10),
       ),
     )
   }

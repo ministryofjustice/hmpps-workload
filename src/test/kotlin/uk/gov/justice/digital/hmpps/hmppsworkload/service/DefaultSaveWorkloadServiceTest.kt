@@ -20,6 +20,7 @@ import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.AllocationDemandDet
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Court
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.CrnDetails
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.InitialAppointment
+import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.LicenceCondition
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Manager
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.Name
 import uk.gov.justice.digital.hmpps.hmppsworkload.client.dto.OffenceDetails
@@ -37,10 +38,12 @@ import uk.gov.justice.digital.hmpps.hmppsworkload.domain.StaffIdentifier
 import uk.gov.justice.digital.hmpps.hmppsworkload.domain.Tier
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.CaseDetailsEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.EventManagerEntity
+import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.LicenceConditionManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.PersonManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.entity.RequirementManagerEntity
 import uk.gov.justice.digital.hmpps.hmppsworkload.jpa.repository.CaseDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveEventManagerService
+import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveLicenceConditionManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SavePersonManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.service.staff.SaveRequirementManagerService
 import uk.gov.justice.digital.hmpps.hmppsworkload.utils.capitalize
@@ -61,6 +64,7 @@ class DefaultSaveWorkloadServiceTest {
   private val saveEventManagerService = mockk<SaveEventManagerService>()
   private val savePersonManagerService = mockk<SavePersonManagerService>()
   private val saveRequirementManagerService = mockk<SaveRequirementManagerService>()
+  private val saveLicenceConditionManagerService = mockk<SaveLicenceConditionManagerService>()
   private val notificationService = mockk<NotificationService>()
   private val telemetryService = mockk<TelemetryService>()
   private val caseDetailsRepository = mockk<CaseDetailsRepository>()
@@ -72,6 +76,7 @@ class DefaultSaveWorkloadServiceTest {
     workforceAllocationsToDeliusApiClient,
     saveEventManagerService,
     saveRequirementManagerService,
+    saveLicenceConditionManagerService,
     notificationService,
     telemetryService,
     sqsSuccessPublisher,
@@ -103,12 +108,13 @@ class DefaultSaveWorkloadServiceTest {
       val id = BigInteger.valueOf(11L)
       val manager = Manager("003", "001", "SPO", name, false)
       val requirements = listOf(Requirement("Cat 1", "Cat 2", "4 days", id, manager, true))
+      val licenceConditions = listOf(LicenceCondition("Cat 1", "Cat 2", id, manager))
       val offences = listOf(OffenceDetails("one"))
       var orders = listOf(SentenceDetails("Adult custody", ZonedDateTime.now(), "12"), SentenceDetails("fredom", ZonedDateTime.now(), "forever"))
       val allocationDemandDetails = AllocationDemandDetails(
         crn, name, staffMember, allocatingStaffMember,
         InitialAppointment(date = LocalDate.now()),
-        sentence, court, offences, requirements,
+        sentence, court, offences, requirements, licenceConditions,
       )
       coEvery { workforceAllocationsToDeliusApiClient.allocationDetails(crn, eventNumber, STAFF_CODE, loggedInUser) } returns
         allocationDemandDetails
@@ -188,11 +194,12 @@ class DefaultSaveWorkloadServiceTest {
       val crnDetails = CrnDetails(crn, name, LocalDate.now(), manager, true)
 
       val requirements = listOf(Requirement("Cat 1", "Cat 2", "4 days", id, manager, true))
+      val licenceConditions = listOf(LicenceCondition("Cat 1", "Cat 2", id, manager))
       val offences = listOf(OffenceDetails("one"))
       val allocationDemandDetails = AllocationDemandDetails(
         crn, name, staffMember, allocatingStaffMember,
         InitialAppointment(date = LocalDate.now()),
-        sentence, court, offences, requirements,
+        sentence, court, offences, requirements, licenceConditions,
       )
 
       val activeRequirements = listOf(AllocatedEventRequirement("Cat 1", "Cat 2", "9 miles"), AllocatedEventRequirement("Cat 2", "Cat 4", "7 days"))
@@ -236,7 +243,14 @@ class DefaultSaveWorkloadServiceTest {
           SaveResult(requirementManagerEntity, true),
         )
 
+      val licenceConditionManagerEntity = LicenceConditionManagerEntity(1L, uuid, crn, BigInteger.valueOf(1L), STAFF_CODE, STAFF_TEAM_CODE, "someone", ZonedDateTime.now(), true, 1, AllocationReason.RISK_TO_STAFF)
+      coEvery { saveLicenceConditionManagerService.saveLicenceConditionManagers(STAFF_TEAM_CODE, staffMember, allocateCase.crn, any(), AllocationReason.RISK_TO_STAFF, loggedInUser, any()) } returns
+        listOf(
+          SaveResult(licenceConditionManagerEntity, true),
+        )
+
       coEvery { telemetryService.trackRequirementManagerAllocated(requirementManagerEntity, any()) } just Runs
+      coEvery { telemetryService.trackLicenceConditionManagerAllocated(licenceConditionManagerEntity, any()) } just Runs
       coEvery { telemetryService.trackPersonManagerAllocated(personManagerEntity, any()) } just Runs
       coEvery { telemetryService.trackEventManagerAllocated(eventManagerEntity.entity, any()) } just Runs
       coEvery { telemetryService.trackEventManagerAllocated(eventManagerEntity.entity, any()) } just Runs
@@ -245,6 +259,7 @@ class DefaultSaveWorkloadServiceTest {
       coEvery { sqsSuccessPublisher.updatePerson(crn, any(), any()) } just Runs
       coEvery { sqsSuccessPublisher.updateEvent(crn, any(), any()) } just Runs
       coEvery { sqsSuccessPublisher.updateRequirement(crn, any(), any()) } just Runs
+      coEvery { sqsSuccessPublisher.updateLicenceCondition(crn, any(), any()) } just Runs
       coEvery { sqsSuccessPublisher.auditAllocation(crn, any(), any(), any()) } just Runs
       coEvery { workforceAllocationsToDeliusApiClient.getOfficerView(PREVIOUS_STAFF_CODE) } returns OfficerView(PREVIOUS_STAFF_CODE, name, "SPO", null, BigInteger.ONE, BigInteger.ONE, BigInteger.ONE)
       var orders = listOf(SentenceDetails("Adult custody", ZonedDateTime.now(), "12"), SentenceDetails("fredom", ZonedDateTime.now(), "forever"))
@@ -267,6 +282,7 @@ class DefaultSaveWorkloadServiceTest {
 
       assertEquals(workload!!.eventManagerId, listOf(eventManagerEntity.entity.uuid, eventManagerEntity.entity.uuid, eventManagerEntity.entity.uuid))
       assertEquals(workload.requirementManagerIds, listOf(requirementManagerEntity.uuid, requirementManagerEntity.uuid, requirementManagerEntity.uuid))
+      assertEquals(workload.licenceConditionManagerIds, listOf(licenceConditionManagerEntity.uuid, licenceConditionManagerEntity.uuid, licenceConditionManagerEntity.uuid))
       assertEquals(workload.personManagerId, personManagerEntity.uuid)
 
       coVerify(exactly = 1) { notificationService.notifyReallocation(allocationDemandDetails, allocateCase, TierWithStatus(Tier.A.name, false), any()) }
@@ -274,12 +290,14 @@ class DefaultSaveWorkloadServiceTest {
       coVerify(exactly = 1) { sqsSuccessPublisher.updatePerson(crn, any(), any()) }
       coVerify(exactly = 3) { sqsSuccessPublisher.updateEvent(crn, any(), any()) }
       coVerify(exactly = 3) { sqsSuccessPublisher.updateRequirement(crn, any(), any()) }
+      coVerify(exactly = 3) { sqsSuccessPublisher.updateLicenceCondition(crn, any(), any()) }
       coVerify(exactly = 1) { sqsSuccessPublisher.auditAllocation(crn, any(), any(), any()) }
 
       coVerify(exactly = 1) { telemetryService.trackStaffGradeToTierAllocated(Tier.A.name, staffMember, STAFF_TEAM_CODE) }
       coVerify(exactly = 1) { telemetryService.trackPersonManagerAllocated(personManagerEntity, any()) }
       coVerify(exactly = 3) { telemetryService.trackEventManagerAllocated(eventManagerEntity.entity, any()) }
       coVerify(exactly = 3) { telemetryService.trackRequirementManagerAllocated(requirementManagerEntity, any()) }
+      coVerify(exactly = 3) { telemetryService.trackLicenceConditionManagerAllocated(licenceConditionManagerEntity, any()) }
     }
   }
 

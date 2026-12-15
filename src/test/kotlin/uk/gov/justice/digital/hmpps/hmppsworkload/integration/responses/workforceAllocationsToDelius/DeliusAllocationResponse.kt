@@ -81,6 +81,8 @@ fun deliusAllocationResponse(crn: String, staffCode: String, allocateToEmail: St
              "allocated": true
          },
          "isUnpaidWork": true
-       }]
+       }
+    ],
+    "licenceConditions": []
   }
 """.trimIndent()
