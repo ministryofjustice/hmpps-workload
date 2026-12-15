@@ -117,6 +117,7 @@ fun deliusAllocationRequirementsResponse(crn: String, staffCode: String, allocat
          },
          "isUnpaidWork": false
        }
-   ]
+   ],
+   "licenceConditions": []
   }
 """.trimIndent()
